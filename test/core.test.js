@@ -62,6 +62,23 @@ describe('kodekloud-extension — kiểm thử lõi độc lập', () => {
 
     const modelsTried = [];
     const mockFetch = async (url) => {
+      if (url.includes('/v1beta/models?pageSize=')) {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return {
+              models: [
+                {
+                  name: 'models/gemini-3.8-flash',
+                  displayName: 'Gemini 3.8 Flash',
+                  supportedGenerationMethods: ['generateContent'],
+                },
+              ],
+            };
+          },
+        };
+      }
       const m = url.match(/\/models\/([^:]+):generateContent$/)?.[1];
       modelsTried.push(m);
       if (m === 'gemini-4-hydrogen') {

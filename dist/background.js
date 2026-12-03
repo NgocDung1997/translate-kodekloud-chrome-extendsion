@@ -31669,7 +31669,7 @@ async function loadSettings(storage = globalThis.chrome?.storage?.local) {
 // src/translator.js
 var GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 var DEFAULT_CLAUDE_BATCH_SIZE = 120;
-var DEFAULT_GEMINI_BATCH_SIZE = 60;
+var DEFAULT_GEMINI_BATCH_SIZE = 40;
 var DEFAULT_CONTEXT_SIZE = 5;
 var DEFAULT_MAX_MISSING_RETRIES = 2;
 var DEFAULT_TRANSIENT_RETRIES = 1;
@@ -31678,6 +31678,8 @@ var GEMINI_FALLBACK_ORDER = Object.freeze([
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.6-flash",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
   "gemini-4-hydrogen"
 ]);
 var RETRYABLE_HTTP_STATUSES = /* @__PURE__ */ new Set([429, 500, 502, 503, 504]);
@@ -31836,6 +31838,20 @@ async function callGeminiSingleAttempt({ apiKey, model, systemPrompt, userPrompt
   }
   return extractGeminiTranslationItems(body);
 }
+function rankLiveFallbackModels(liveModels) {
+  const score = (id) => {
+    const lower = id.toLowerCase();
+    let pts = 0;
+    if (lower.includes("flash-lite")) pts += 40;
+    else if (lower.includes("flash")) pts += 35;
+    else if (lower.includes("hydrogen")) pts += 25;
+    else if (lower.includes("neon") || lower.includes("pro")) pts += 15;
+    if (lower.includes("preview") || lower.includes("exp")) pts -= 10;
+    if (lower.includes("latest")) pts -= 5;
+    return pts;
+  };
+  return [...liveModels].sort((a, b) => score(b.id) - score(a.id) || b.id.localeCompare(a.id, "en", { numeric: true })).map((m) => m.id);
+}
 async function callGeminiBatch({
   apiKey,
   model,
@@ -31848,16 +31864,26 @@ async function callGeminiBatch({
   enableFallback = true,
   onStatus
 }) {
-  const modelChain = enableFallback ? buildGeminiFallbackChain(model) : [model];
+  const triedModels = /* @__PURE__ */ new Set();
+  const attemptTrace = [];
+  const queue = enableFallback ? buildGeminiFallbackChain(model) : [model];
+  let discoveredLive = false;
   let lastError = null;
-  for (let mIdx = 0; mIdx < modelChain.length; mIdx += 1) {
-    const candidateModel = modelChain[mIdx];
-    if (mIdx > 0) {
+  let idx = 0;
+  while (idx < queue.length && triedModels.size < 6) {
+    const candidateModel = queue[idx];
+    idx += 1;
+    if (triedModels.has(candidateModel)) continue;
+    triedModels.add(candidateModel);
+    const isPrimary = triedModels.size === 1;
+    const retriesForModel = isPrimary ? maxTransientRetries : 0;
+    if (!isPrimary) {
       const msg = `${model} \u0111ang qu\xE1 t\u1EA3i, t\u1EF1 chuy\u1EC3n sang ${candidateModel}\u2026`;
       console.warn(`[KodeKloudVi] ${msg}`);
       onStatus?.(msg);
     }
-    for (let attempt = 0; attempt <= maxTransientRetries; attempt += 1) {
+    let modelFailedStatus = null;
+    for (let attempt = 0; attempt <= retriesForModel; attempt += 1) {
       try {
         const items = await callGeminiSingleAttempt({
           apiKey,
@@ -31871,25 +31897,40 @@ async function callGeminiBatch({
       } catch (error) {
         lastError = error;
         const status = typeof error === "object" && error !== null ? error.status : void 0;
+        modelFailedStatus = status ?? "err";
         if (status === 400 || status === 401 || status === 402 || status === 403) {
           throw new Error(formatTranslatorError(error, PROVIDERS.GEMINI));
         }
-        if (RETRYABLE_HTTP_STATUSES.has(status) && attempt < maxTransientRetries) {
+        if (RETRYABLE_HTTP_STATUSES.has(status) && attempt < retriesForModel) {
           const delayMs = 800 * 2 ** attempt + Math.floor(Math.random() * 250);
           onStatus?.(
-            `Gemini (${candidateModel}) \u0111ang b\u1EADn (${status}), t\u1EF1 th\u1EED l\u1EA1i ${attempt + 1}/${maxTransientRetries}\u2026`
+            `Gemini (${candidateModel}) \u0111ang b\u1EADn (${status}), t\u1EF1 th\u1EED l\u1EA1i ${attempt + 1}/${retriesForModel}\u2026`
           );
           await sleepImpl(delayMs);
           continue;
         }
-        if (enableFallback && mIdx < modelChain.length - 1 && FALLBACK_HTTP_STATUSES.has(status)) {
-          break;
+        break;
+      }
+    }
+    attemptTrace.push(`${candidateModel}[${modelFailedStatus}]`);
+    if (!enableFallback || !FALLBACK_HTTP_STATUSES.has(modelFailedStatus)) {
+      break;
+    }
+    if (!discoveredLive) {
+      discoveredLive = true;
+      try {
+        const liveModels = await listGeminiModels({ apiKey, fetchImpl });
+        const rankedLive = rankLiveFallbackModels(liveModels).filter((id) => !triedModels.has(id));
+        if (rankedLive.length > 0) {
+          queue.splice(idx, 0, ...rankedLive);
         }
-        throw new Error(formatTranslatorError(error, PROVIDERS.GEMINI));
+      } catch {
       }
     }
   }
-  throw new Error(formatTranslatorError(lastError, PROVIDERS.GEMINI));
+  const baseMessage = formatTranslatorError(lastError, PROVIDERS.GEMINI);
+  const traceNote = attemptTrace.length > 1 ? ` (\u0110\xE3 th\u1EED: ${attemptTrace.join(", ")})` : "";
+  throw new Error(`${baseMessage}${traceNote}`);
 }
 async function translateCues({
   cues,
