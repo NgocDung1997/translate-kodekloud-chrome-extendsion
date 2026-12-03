@@ -31684,16 +31684,32 @@ var GEMINI_FALLBACK_ORDER = Object.freeze([
 ]);
 var RETRYABLE_HTTP_STATUSES = /* @__PURE__ */ new Set([429, 500, 502, 503, 504]);
 var FALLBACK_HTTP_STATUSES = /* @__PURE__ */ new Set([404, 429, 500, 502, 503, 504]);
-var INITIAL_SECONDS_PER_CUE = 0.18;
-function estimateRemainingSeconds({ completed, total, elapsedMs }) {
+var INITIAL_SECONDS_PER_CUE = 0.38;
+var INITIAL_OVERHEAD_PER_BATCH_SEC = 3;
+function estimateRemainingSeconds({
+  completed,
+  total,
+  elapsedMs,
+  batchCount = 1,
+  secPerCueHint
+}) {
   if (!Number.isFinite(total) || total <= 0) return 0;
-  const remaining = Math.max(0, total - Math.max(0, completed));
+  const done = Math.max(0, completed);
+  const remaining = Math.max(0, total - done);
   if (remaining === 0) return 0;
-  if (completed > 0 && Number.isFinite(elapsedMs) && elapsedMs > 0) {
-    const secPerCue = elapsedMs / 1e3 / completed;
-    return Math.max(1, Math.round(remaining * secPerCue));
+  const elapsedSec = Number.isFinite(elapsedMs) && elapsedMs > 0 ? elapsedMs / 1e3 : 0;
+  const baseRate = typeof secPerCueHint === "number" && Number.isFinite(secPerCueHint) && secPerCueHint > 0 ? secPerCueHint : INITIAL_SECONDS_PER_CUE;
+  const initialTotalSec = Math.max(
+    8,
+    Math.round(total * baseRate + Math.max(1, batchCount) * INITIAL_OVERHEAD_PER_BATCH_SEC)
+  );
+  if (done === 0) {
+    return Math.max(2, Math.round(initialTotalSec - elapsedSec));
   }
-  return Math.max(4, Math.round(remaining * INITIAL_SECONDS_PER_CUE));
+  const measuredRate = elapsedSec / done * 1.1;
+  const weight = Math.min(0.85, done / total + 0.35);
+  const blendedRate = weight * measuredRate + (1 - weight) * baseRate;
+  return Math.max(1, Math.round(remaining * blendedRate));
 }
 function supportsGeminiThinkingLevel(model) {
   return typeof model === "string" && /^gemini-(?:[3-9]|\d{2,})(?:[.-]|$)/i.test(model);
@@ -31959,7 +31975,8 @@ async function translateCues({
   contextSize = DEFAULT_CONTEXT_SIZE,
   maxMissingRetries = DEFAULT_MAX_MISSING_RETRIES,
   maxTransientRetries = DEFAULT_TRANSIENT_RETRIES,
-  enableFallback = true
+  enableFallback = true,
+  secPerCueHint
 }) {
   if (!Array.isArray(cues) || cues.length === 0) return [];
   const activeProvider = resolveProvider({ provider, model, client });
@@ -31986,7 +32003,9 @@ async function translateCues({
     const etaSeconds = estimateRemainingSeconds({
       completed,
       total,
-      elapsedMs: Date.now() - startedAt
+      elapsedMs: Date.now() - startedAt,
+      batchCount: batches.length,
+      secPerCueHint
     });
     const payload = { completed, total, percent, etaSeconds };
     if (message) payload.message = message;
@@ -32273,6 +32292,30 @@ var MESSAGE_TYPES = Object.freeze({
 var KODEKLOUD_ORIGIN = "https://app.kodekloud.com";
 var tabContexts = /* @__PURE__ */ new Map();
 var inFlightTranslations = /* @__PURE__ */ new Map();
+var ETA_STATS_KEY = "kodekloudViEtaStats";
+async function loadSecPerCueHint(modelKey) {
+  try {
+    const data = await globalThis.chrome?.storage?.local?.get(ETA_STATS_KEY);
+    const val = data?.[ETA_STATS_KEY]?.[modelKey];
+    return typeof val === "number" && Number.isFinite(val) && val > 0 ? val : void 0;
+  } catch {
+    return void 0;
+  }
+}
+async function recordSecPerCue(modelKey, cuesCount, elapsedMs) {
+  if (!cuesCount || cuesCount < 5 || !Number.isFinite(elapsedMs) || elapsedMs <= 0) return;
+  try {
+    const storage = globalThis.chrome?.storage?.local;
+    if (!storage) return;
+    const measured = Math.min(1.5, Math.max(0.12, elapsedMs / 1e3 / cuesCount * 1.15));
+    const data = await storage.get(ETA_STATS_KEY);
+    const stats = data?.[ETA_STATS_KEY] && typeof data[ETA_STATS_KEY] === "object" ? { ...data[ETA_STATS_KEY] } : {};
+    const prev = typeof stats[modelKey] === "number" ? stats[modelKey] : measured;
+    stats[modelKey] = Math.round((0.65 * measured + 0.35 * prev) * 1e3) / 1e3;
+    await storage.set({ [ETA_STATS_KEY]: stats });
+  } catch {
+  }
+}
 async function fetchVttText(captionUrl, fetchImpl = fetch) {
   if (typeof captionUrl !== "string" || !captionUrl.startsWith("https://")) {
     throw new Error("\u0110\u01B0\u1EDDng d\u1EABn file ph\u1EE5 \u0111\u1EC1 .vtt kh\xF4ng h\u1EE3p l\u1EC7.");
@@ -32337,6 +32380,9 @@ async function loadOrTranslateLesson(payload, deps = {}) {
     return inFlightTranslations.get(cacheKey);
   }
   const work = (async () => {
+    const modelStatKey = `${settings.provider}:${settings.model}`;
+    const secPerCueHint = await loadSecPerCueHint(modelStatKey);
+    const startedAt = Date.now();
     console.log(
       `[KodeKloudVi] D\u1ECBch b\xE0i ${lessonId} (${mergedCues.length} c\xE2u) b\u1EB1ng ${settings.provider}/${settings.model}\u2026`
     );
@@ -32348,8 +32394,10 @@ async function loadOrTranslateLesson(payload, deps = {}) {
       provider: settings.provider,
       model: settings.model,
       apiKey: getActiveApiKey(settings),
+      secPerCueHint,
       onProgress: deps.onProgress
     });
+    await recordSecPerCue(modelStatKey, mergedCues.length, Date.now() - startedAt);
     const viById = new Map(translated.map((item) => [item.id, item.vi]));
     const fullCues = mergedCues.map((cue) => ({
       ...cue,

@@ -114,8 +114,8 @@ describe('kodekloud-extension — kiểm thử lõi độc lập', () => {
     assert.deepEqual(modelsTried, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
     assert.deepEqual(result, [{ id: 1, vi: 'Pod đã chạy trên Node.' }]);
 
-    assert.equal(estimateRemainingSeconds({ completed: 0, total: 100, elapsedMs: 0 }), 18);
-    assert.equal(estimateRemainingSeconds({ completed: 50, total: 100, elapsedMs: 10000 }), 10);
+    assert.equal(estimateRemainingSeconds({ completed: 0, total: 100, elapsedMs: 0, batchCount: 3 }), 47);
+    assert.equal(estimateRemainingSeconds({ completed: 0, total: 100, elapsedMs: 10000, batchCount: 3 }), 37);
     assert.equal(formatEtaVietnamese(65), '~1 phút 5 giây');
   });
 });

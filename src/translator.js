@@ -43,19 +43,40 @@ const GEMINI_FALLBACK_ORDER = Object.freeze([
 
 const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 const FALLBACK_HTTP_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
-const INITIAL_SECONDS_PER_CUE = 0.18;
+const INITIAL_SECONDS_PER_CUE = 0.38;
+const INITIAL_OVERHEAD_PER_BATCH_SEC = 3;
 
-export function estimateRemainingSeconds({ completed, total, elapsedMs }) {
+export function estimateRemainingSeconds({
+  completed,
+  total,
+  elapsedMs,
+  batchCount = 1,
+  secPerCueHint,
+}) {
   if (!Number.isFinite(total) || total <= 0) return 0;
-  const remaining = Math.max(0, total - Math.max(0, completed));
+  const done = Math.max(0, completed);
+  const remaining = Math.max(0, total - done);
   if (remaining === 0) return 0;
 
-  if (completed > 0 && Number.isFinite(elapsedMs) && elapsedMs > 0) {
-    const secPerCue = elapsedMs / 1000 / completed;
-    return Math.max(1, Math.round(remaining * secPerCue));
+  const elapsedSec = Number.isFinite(elapsedMs) && elapsedMs > 0 ? elapsedMs / 1000 : 0;
+  const baseRate =
+    typeof secPerCueHint === 'number' && Number.isFinite(secPerCueHint) && secPerCueHint > 0
+      ? secPerCueHint
+      : INITIAL_SECONDS_PER_CUE;
+
+  const initialTotalSec = Math.max(
+    8,
+    Math.round(total * baseRate + Math.max(1, batchCount) * INITIAL_OVERHEAD_PER_BATCH_SEC),
+  );
+
+  if (done === 0) {
+    return Math.max(2, Math.round(initialTotalSec - elapsedSec));
   }
 
-  return Math.max(4, Math.round(remaining * INITIAL_SECONDS_PER_CUE));
+  const measuredRate = (elapsedSec / done) * 1.1;
+  const weight = Math.min(0.85, done / total + 0.35);
+  const blendedRate = weight * measuredRate + (1 - weight) * baseRate;
+  return Math.max(1, Math.round(remaining * blendedRate));
 }
 
 export function formatEtaVietnamese(seconds) {
@@ -397,6 +418,7 @@ export async function translateCues({
   maxMissingRetries = DEFAULT_MAX_MISSING_RETRIES,
   maxTransientRetries = DEFAULT_TRANSIENT_RETRIES,
   enableFallback = true,
+  secPerCueHint,
 }) {
   if (!Array.isArray(cues) || cues.length === 0) return [];
 
@@ -434,6 +456,8 @@ export async function translateCues({
       completed,
       total,
       elapsedMs: Date.now() - startedAt,
+      batchCount: batches.length,
+      secPerCueHint,
     });
     const payload = { completed, total, percent, etaSeconds };
     if (message) payload.message = message;

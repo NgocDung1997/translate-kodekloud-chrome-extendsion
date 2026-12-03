@@ -489,7 +489,7 @@
     let lastCaptionUrl = "";
     let isTranslating = false;
     let etaTimer = null;
-    let etaState = { percent: 0, remainingSec: 0 };
+    let etaState = { percent: 0, remainingSec: 0, initialized: false };
     const formatEta = (sec) => {
       if (!Number.isFinite(sec) || sec <= 0) return "v\xE0i gi\xE2y n\u1EEFa";
       const rounded = Math.max(1, Math.round(sec));
@@ -503,6 +503,7 @@
         clearInterval(etaTimer);
         etaTimer = null;
       }
+      etaState = { percent: 0, remainingSec: 0, initialized: false };
     };
     const lessonId = tabContext.lessonId || `vimeo-${getVimeoVideoId()}`;
     const overlay = createSubtitleOverlay({
@@ -515,23 +516,34 @@
     });
     const renderLoadingEta = () => {
       const pct = etaState.percent > 0 ? ` ${etaState.percent}%` : "";
-      const etaLabel = etaState.remainingSec > 0 ? ` (c\xF2n ${formatEta(etaState.remainingSec)})` : etaState.percent > 0 ? " (s\u1EAFp xong\u2026)" : "";
+      const etaLabel = etaState.initialized ? etaState.remainingSec > 0 ? ` (c\xF2n ${formatEta(etaState.remainingSec)})` : " (s\u1EAFp ho\xE0n th\xE0nh\u2026)" : "";
       overlay.setStatus(`\u0110ang t\u1EA3i d\u1EEF li\u1EC7u\u2026${pct}${etaLabel}`, { loading: true });
     };
     const updateEta = (percent, etaSeconds) => {
+      const nextPercent = typeof percent === "number" ? percent : 0;
+      const nextSec = typeof etaSeconds === "number" && Number.isFinite(etaSeconds) ? etaSeconds : 0;
+      if (etaState.initialized && nextPercent === 0 && etaState.percent === 0) {
+        return;
+      }
+      const adjustedSec = etaState.initialized && nextSec > etaState.remainingSec && nextPercent < 100 ? Math.round((etaState.remainingSec + nextSec) / 2) : nextSec;
       etaState = {
-        percent: typeof percent === "number" ? percent : 0,
-        remainingSec: typeof etaSeconds === "number" ? etaSeconds : 0
+        percent: nextPercent,
+        remainingSec: nextPercent >= 100 ? 0 : adjustedSec,
+        initialized: true
       };
       renderLoadingEta();
-      stopEtaTimer();
+      if (etaTimer) {
+        clearInterval(etaTimer);
+        etaTimer = null;
+      }
       if (etaState.remainingSec > 0) {
         etaTimer = setInterval(() => {
           if (etaState.remainingSec > 1) {
             etaState.remainingSec -= 1;
           } else {
             etaState.remainingSec = 0;
-            stopEtaTimer();
+            clearInterval(etaTimer);
+            etaTimer = null;
           }
           renderLoadingEta();
         }, 1e3);

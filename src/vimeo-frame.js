@@ -128,7 +128,7 @@ async function bootstrapVimeoFrame() {
   let lastCaptionUrl = '';
   let isTranslating = false;
   let etaTimer = null;
-  let etaState = { percent: 0, remainingSec: 0 };
+  let etaState = { percent: 0, remainingSec: 0, initialized: false };
 
   const formatEta = (sec) => {
     if (!Number.isFinite(sec) || sec <= 0) return 'vài giây nữa';
@@ -144,6 +144,7 @@ async function bootstrapVimeoFrame() {
       clearInterval(etaTimer);
       etaTimer = null;
     }
+    etaState = { percent: 0, remainingSec: 0, initialized: false };
   };
 
   const lessonId = tabContext.lessonId || `vimeo-${getVimeoVideoId()}`;
@@ -159,29 +160,47 @@ async function bootstrapVimeoFrame() {
 
   const renderLoadingEta = () => {
     const pct = etaState.percent > 0 ? ` ${etaState.percent}%` : '';
-    const etaLabel =
-      etaState.remainingSec > 0
+    const etaLabel = etaState.initialized
+      ? etaState.remainingSec > 0
         ? ` (còn ${formatEta(etaState.remainingSec)})`
-        : etaState.percent > 0
-          ? ' (sắp xong…)'
-          : '';
+        : ' (sắp hoàn thành…)'
+      : '';
     overlay.setStatus(`Đang tải dữ liệu…${pct}${etaLabel}`, { loading: true });
   };
 
   const updateEta = (percent, etaSeconds) => {
+    const nextPercent = typeof percent === 'number' ? percent : 0;
+    const nextSec = typeof etaSeconds === 'number' && Number.isFinite(etaSeconds) ? etaSeconds : 0;
+
+    if (etaState.initialized && nextPercent === 0 && etaState.percent === 0) {
+      return;
+    }
+
+    const adjustedSec =
+      etaState.initialized && nextSec > etaState.remainingSec && nextPercent < 100
+        ? Math.round((etaState.remainingSec + nextSec) / 2)
+        : nextSec;
+
     etaState = {
-      percent: typeof percent === 'number' ? percent : 0,
-      remainingSec: typeof etaSeconds === 'number' ? etaSeconds : 0,
+      percent: nextPercent,
+      remainingSec: nextPercent >= 100 ? 0 : adjustedSec,
+      initialized: true,
     };
     renderLoadingEta();
-    stopEtaTimer();
+
+    if (etaTimer) {
+      clearInterval(etaTimer);
+      etaTimer = null;
+    }
+
     if (etaState.remainingSec > 0) {
       etaTimer = setInterval(() => {
         if (etaState.remainingSec > 1) {
           etaState.remainingSec -= 1;
         } else {
           etaState.remainingSec = 0;
-          stopEtaTimer();
+          clearInterval(etaTimer);
+          etaTimer = null;
         }
         renderLoadingEta();
       }, 1000);
