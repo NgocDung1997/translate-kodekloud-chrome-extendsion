@@ -1,0 +1,20 @@
+{
+  "name": "kodekloud-dich-song-ngu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiện ích Chrome độc lập hiển thị phụ đề song ngữ Anh - Việt cho KodeKloud bằng Gemini / Claude",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

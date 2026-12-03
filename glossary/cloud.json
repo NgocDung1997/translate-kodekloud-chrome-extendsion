@@ -1,0 +1,16 @@
+{
+  "topic": "cloud",
+  "version": 1,
+  "terms": [
+    { "en": "AWS", "keep": true, "vi_note": "Amazon Web Services" },
+    { "en": "EKS", "keep": true, "vi_note": "dịch vụ Kubernetes quản lý của AWS" },
+    { "en": "AKS", "keep": true, "vi_note": "dịch vụ Kubernetes quản lý của Azure" },
+    { "en": "GKE", "keep": true, "vi_note": "dịch vụ Kubernetes quản lý của Google Cloud" },
+    { "en": "IAM", "keep": true, "vi_note": "quản lý định danh và quyền" },
+    { "en": "VPC", "keep": true, "vi_note": "mạng riêng ảo" },
+    { "en": "EC2", "keep": true, "vi_note": "máy chủ ảo trên AWS" },
+    { "en": "S3", "keep": true, "vi_note": "lưu trữ object trên AWS" },
+    { "en": "Security Group", "keep": true, "vi_note": "tường lửa cho máy ảo" },
+    { "en": "Load Balancer", "keep": true, "vi_note": "bộ cân bằng tải" }
+  ]
+}

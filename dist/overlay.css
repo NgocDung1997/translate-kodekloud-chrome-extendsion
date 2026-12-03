@@ -1,0 +1,118 @@
+:host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483000;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.kk-vi-toolbar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  pointer-events: auto;
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+.kk-vi-toolbar:hover,
+.kk-vi-toolbar:focus-within {
+  opacity: 1;
+}
+
+.kk-vi-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.kk-vi-btn:hover {
+  background: rgba(2, 132, 199, 0.92);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.kk-vi-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.kk-vi-status {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--kk-vi-bottom, 64px);
+  max-width: 84%;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: auto;
+  display: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.kk-vi-status.visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kk-vi-status.error {
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.kk-vi-subtitles {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--kk-vi-bottom, 64px);
+  max-width: 88%;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.kk-vi-subtitles.visible {
+  display: flex;
+}
+
+.kk-vi-line {
+  background: rgba(8, 12, 20, 0.8);
+  padding: 4px 12px;
+  border-radius: 6px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  line-height: 1.35;
+  max-width: 100%;
+  word-wrap: break-word;
+}
+
+.kk-vi-en {
+  color: #e2e8f0;
+  font-size: var(--kk-vi-en-size, 16px);
+  font-weight: 400;
+  display: none;
+}
+
+.kk-vi-vi {
+  color: #ffffff;
+  font-size: var(--kk-vi-font-size, 22px);
+  font-weight: 600;
+  display: none;
+}

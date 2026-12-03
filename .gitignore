@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Sourcemaps nặng (giữ dist/*.js, options.html, overlay.css để người không biết IT tải về nạp Chrome được ngay)
+dist/*.map
+
+# Secrets & môi trường cục bộ
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Hệ điều hành & editor
+.DS_Store
+Thumbs.db

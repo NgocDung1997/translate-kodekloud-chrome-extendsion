@@ -1,0 +1,22 @@
+{
+  "topic": "common-it",
+  "version": 1,
+  "terms": [
+    { "en": "cluster", "keep": true, "vi_note": "cụm máy chủ" },
+    { "en": "server", "keep": true, "vi_note": "máy chủ" },
+    { "en": "cloud", "keep": true, "vi_note": "điện toán đám mây" },
+    { "en": "API", "keep": true, "vi_note": "giao diện để chương trình gọi nhau" },
+    { "en": "JSON", "keep": true },
+    { "en": "CLI", "keep": true, "vi_note": "giao diện dòng lệnh" },
+    { "en": "script", "keep": true, "vi_note": "đoạn mã chạy tự động" },
+    { "en": "deploy", "keep": true, "vi_note": "triển khai lên môi trường chạy thật" },
+    { "en": "repository", "keep": true, "vi_note": "kho mã nguồn" },
+    { "en": "endpoint", "keep": true, "vi_note": "điểm truy cập dịch vụ" },
+    { "en": "port", "keep": true, "vi_note": "cổng mạng" },
+    { "en": "DNS", "keep": true, "vi_note": "hệ thống phân giải tên miền" },
+    { "en": "subnet", "keep": true, "vi_note": "mạng con" },
+    { "en": "best practice", "keep": false, "vi": "cách làm tốt nhất" },
+    { "en": "use case", "keep": false, "vi": "tình huống sử dụng" },
+    { "en": "lecture", "keep": false, "vi": "bài giảng" }
+  ]
+}
