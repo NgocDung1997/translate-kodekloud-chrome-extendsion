@@ -8,7 +8,7 @@ import { buildGlossary, detectTopics, glossaryVersion } from '../src/glossary.js
 import { mergeSentences, parseVtt } from '../src/vtt.js';
 import { findCueAtTime } from '../src/overlay.js';
 import { DEFAULT_MODEL, normalizeSettings } from '../src/settings.js';
-import { translateCues } from '../src/translator.js';
+import { estimateRemainingSeconds, formatEtaVietnamese, translateCues } from '../src/translator.js';
 import { handleMessage, MESSAGE_TYPES } from '../src/background.js';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
@@ -113,5 +113,9 @@ describe('kodekloud-extension — kiểm thử lõi độc lập', () => {
 
     assert.deepEqual(modelsTried, ['gemini-4-hydrogen', 'gemini-3.8-flash']);
     assert.deepEqual(result, [{ id: 1, vi: 'Pod đã chạy trên Node.' }]);
+
+    assert.equal(estimateRemainingSeconds({ completed: 0, total: 100, elapsedMs: 0 }), 18);
+    assert.equal(estimateRemainingSeconds({ completed: 50, total: 100, elapsedMs: 10000 }), 10);
+    assert.equal(formatEtaVietnamese(65), '~1 phút 5 giây');
   });
 });

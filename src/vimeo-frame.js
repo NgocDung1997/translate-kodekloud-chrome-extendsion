@@ -127,6 +127,24 @@ async function bootstrapVimeoFrame() {
   let activeCues = [];
   let lastCaptionUrl = '';
   let isTranslating = false;
+  let etaTimer = null;
+  let etaState = { percent: 0, remainingSec: 0 };
+
+  const formatEta = (sec) => {
+    if (!Number.isFinite(sec) || sec <= 0) return 'vài giây nữa';
+    const rounded = Math.max(1, Math.round(sec));
+    if (rounded < 60) return `~${rounded} giây`;
+    const mins = Math.floor(rounded / 60);
+    const rem = rounded % 60;
+    return rem > 0 ? `~${mins} phút ${rem} giây` : `~${mins} phút`;
+  };
+
+  const stopEtaTimer = () => {
+    if (etaTimer) {
+      clearInterval(etaTimer);
+      etaTimer = null;
+    }
+  };
 
   const lessonId = tabContext.lessonId || `vimeo-${getVimeoVideoId()}`;
 
@@ -138,6 +156,37 @@ async function bootstrapVimeoFrame() {
     onRetranslate: () => void runTranslation({ forceRetranslate: true }),
     onOpenOptions: () => void chrome.runtime.sendMessage({ type: 'OPEN_OPTIONS' }),
   });
+
+  const renderLoadingEta = () => {
+    const pct = etaState.percent > 0 ? ` ${etaState.percent}%` : '';
+    const etaLabel =
+      etaState.remainingSec > 0
+        ? ` (còn ${formatEta(etaState.remainingSec)})`
+        : etaState.percent > 0
+          ? ' (sắp xong…)'
+          : '';
+    overlay.setStatus(`Đang tải dữ liệu…${pct}${etaLabel}`, { loading: true });
+  };
+
+  const updateEta = (percent, etaSeconds) => {
+    etaState = {
+      percent: typeof percent === 'number' ? percent : 0,
+      remainingSec: typeof etaSeconds === 'number' ? etaSeconds : 0,
+    };
+    renderLoadingEta();
+    stopEtaTimer();
+    if (etaState.remainingSec > 0) {
+      etaTimer = setInterval(() => {
+        if (etaState.remainingSec > 1) {
+          etaState.remainingSec -= 1;
+        } else {
+          etaState.remainingSec = 0;
+          stopEtaTimer();
+        }
+        renderLoadingEta();
+      }, 1000);
+    }
+  };
 
   const syncSubtitle = () => {
     const cue = findCueAtTime(activeCues, pair.video.currentTime);
@@ -193,6 +242,8 @@ async function bootstrapVimeoFrame() {
         lessonTitle: tabContext.lessonTitle,
       });
 
+      stopEtaTimer();
+
       if (!response?.ok) {
         overlay.setStatus(response?.error ?? 'Không dịch được phụ đề bài học này.', { isError: true });
         return;
@@ -200,19 +251,24 @@ async function bootstrapVimeoFrame() {
 
       activeCues = response.data.cues ?? [];
       overlay.setStatus('');
+      overlay.showToast(
+        response.data.fromCache
+          ? '✓ Hoàn thành! (đã tải từ bộ nhớ đệm)'
+          : '✓ Hoàn thành! Phụ đề đã sẵn sàng.',
+      );
       console.log(
         `[KodeKloudVi] Sẵn sàng ${activeCues.length} câu phụ đề (cache=${response.data.fromCache}).`,
       );
       syncSubtitle();
     } finally {
+      stopEtaTimer();
       isTranslating = false;
     }
   };
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'TRANSLATION_PROGRESS') {
-      const pct = typeof message.percent === 'number' && message.percent > 0 ? ` ${message.percent}%` : '';
-      overlay.setStatus(`Đang tải dữ liệu…${pct}`, { loading: true });
+      updateEta(message.percent, message.etaSeconds);
     } else if (message?.type === 'CAPTION_URL_CAPTURED' && message.captionUrl) {
       if (activeCues.length === 0 && !isTranslating) {
         void runTranslation({ capturedUrl: message.captionUrl });

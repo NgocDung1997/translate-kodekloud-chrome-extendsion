@@ -31684,6 +31684,17 @@ var GEMINI_FALLBACK_ORDER = Object.freeze([
 ]);
 var RETRYABLE_HTTP_STATUSES = /* @__PURE__ */ new Set([429, 500, 502, 503, 504]);
 var FALLBACK_HTTP_STATUSES = /* @__PURE__ */ new Set([404, 429, 500, 502, 503, 504]);
+var INITIAL_SECONDS_PER_CUE = 0.18;
+function estimateRemainingSeconds({ completed, total, elapsedMs }) {
+  if (!Number.isFinite(total) || total <= 0) return 0;
+  const remaining = Math.max(0, total - Math.max(0, completed));
+  if (remaining === 0) return 0;
+  if (completed > 0 && Number.isFinite(elapsedMs) && elapsedMs > 0) {
+    const secPerCue = elapsedMs / 1e3 / completed;
+    return Math.max(1, Math.round(remaining * secPerCue));
+  }
+  return Math.max(4, Math.round(remaining * INITIAL_SECONDS_PER_CUE));
+}
 function supportsGeminiThinkingLevel(model) {
   return typeof model === "string" && /^gemini-(?:[3-9]|\d{2,})(?:[.-]|$)/i.test(model);
 }
@@ -31968,10 +31979,18 @@ async function translateCues({
   const batches = splitBatches(cues, effectiveBatchSize, contextSize);
   const translatedById = /* @__PURE__ */ new Map();
   const total = cues.length;
+  const startedAt = Date.now();
   const emitProgress = (message) => {
     const completed = Math.min(total, translatedById.size);
     const percent = Math.round(completed / total * 100);
-    onProgress?.(message ? { completed, total, percent, message } : { completed, total, percent });
+    const etaSeconds = estimateRemainingSeconds({
+      completed,
+      total,
+      elapsedMs: Date.now() - startedAt
+    });
+    const payload = { completed, total, percent, etaSeconds };
+    if (message) payload.message = message;
+    onProgress?.(payload);
   };
   const runBatch = async ({ userPrompt, expectedCount }) => {
     if (activeProvider === PROVIDERS.CLAUDE) {

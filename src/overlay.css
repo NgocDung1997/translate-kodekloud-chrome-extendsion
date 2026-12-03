@@ -116,3 +116,26 @@
   font-weight: 600;
   display: none;
 }
+
+.kk-vi-toast {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(21, 128, 61, 0.92);
+  border: 1px solid rgba(134, 239, 172, 0.5);
+  color: #f0fdf4;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.kk-vi-toast.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
