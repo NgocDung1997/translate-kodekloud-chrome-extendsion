@@ -501,7 +501,7 @@
       }
       if (captionUrl) lastCaptionUrl = captionUrl;
       isTranslating = true;
-      overlay.setStatus("\u0110ang t\u1EA3i v\xE0 d\u1ECBch ph\u1EE5 \u0111\u1EC1\u2026 0%", { loading: true });
+      overlay.setStatus("\u0110ang t\u1EA3i d\u1EEF li\u1EC7u\u2026", { loading: true });
       try {
         const response = await chrome.runtime.sendMessage({
           type: forceRetranslate ? "RETRANSLATE_LESSON" : "LOAD_LESSON",
@@ -528,8 +528,8 @@
     };
     chrome.runtime.onMessage.addListener((message) => {
       if (message?.type === "TRANSLATION_PROGRESS") {
-        const statusText = message.message ? `${message.message} (${message.percent}%)` : `\u0110ang d\u1ECBch\u2026 ${message.percent}%`;
-        overlay.setStatus(statusText, { loading: true });
+        const pct = typeof message.percent === "number" && message.percent > 0 ? ` ${message.percent}%` : "";
+        overlay.setStatus(`\u0110ang t\u1EA3i d\u1EEF li\u1EC7u\u2026${pct}`, { loading: true });
       } else if (message?.type === "CAPTION_URL_CAPTURED" && message.captionUrl) {
         if (activeCues.length === 0 && !isTranslating) {
           void runTranslation({ capturedUrl: message.captionUrl });

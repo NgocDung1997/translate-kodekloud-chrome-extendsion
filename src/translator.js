@@ -292,9 +292,8 @@ async function callGeminiBatch({
     const retriesForModel = isPrimary ? maxTransientRetries : 0;
 
     if (!isPrimary) {
-      const msg = `${model} đang quá tải, tự chuyển sang ${candidateModel}…`;
-      console.warn(`[KodeKloudVi] ${msg}`);
-      onStatus?.(msg);
+      console.warn(`[KodeKloudVi] ${model} đang bận, tự chuyển dự phòng sang ${candidateModel}…`);
+      onStatus?.('Đang tải dữ liệu…');
     }
 
     let modelFailedStatus = null;
@@ -320,9 +319,10 @@ async function callGeminiBatch({
 
         if (RETRYABLE_HTTP_STATUSES.has(status) && attempt < retriesForModel) {
           const delayMs = 800 * 2 ** attempt + Math.floor(Math.random() * 250);
-          onStatus?.(
-            `Gemini (${candidateModel}) đang bận (${status}), tự thử lại ${attempt + 1}/${retriesForModel}…`,
+          console.warn(
+            `[KodeKloudVi] Gemini (${candidateModel}) tạm bận (${status}), tự thử lại ${attempt + 1}/${retriesForModel}…`,
           );
+          onStatus?.('Đang tải dữ liệu…');
           await sleepImpl(delayMs);
           continue;
         }

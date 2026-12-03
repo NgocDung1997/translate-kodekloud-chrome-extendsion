@@ -180,7 +180,7 @@ async function bootstrapVimeoFrame() {
 
     if (captionUrl) lastCaptionUrl = captionUrl;
     isTranslating = true;
-    overlay.setStatus('Đang tải và dịch phụ đề… 0%', { loading: true });
+    overlay.setStatus('Đang tải dữ liệu…', { loading: true });
 
     try {
       const response = await chrome.runtime.sendMessage({
@@ -211,10 +211,8 @@ async function bootstrapVimeoFrame() {
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === 'TRANSLATION_PROGRESS') {
-      const statusText = message.message
-        ? `${message.message} (${message.percent}%)`
-        : `Đang dịch… ${message.percent}%`;
-      overlay.setStatus(statusText, { loading: true });
+      const pct = typeof message.percent === 'number' && message.percent > 0 ? ` ${message.percent}%` : '';
+      overlay.setStatus(`Đang tải dữ liệu…${pct}`, { loading: true });
     } else if (message?.type === 'CAPTION_URL_CAPTURED' && message.captionUrl) {
       if (activeCues.length === 0 && !isTranslating) {
         void runTranslation({ capturedUrl: message.captionUrl });
